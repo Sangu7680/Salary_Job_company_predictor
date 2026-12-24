@@ -1,15 +1,18 @@
 # © 2025 Sangamesh Hulyal
 # Licensed under the MIT License
 # Original work for academic and personal research use only
+import os
 import streamlit as st
-import pandas as pd
 import numpy as np
 import joblib
 from serpapi import GoogleSearch
 from datetime import datetime, timedelta
-import pickle
-import matplotlib.pyplot as plt
 import base64
+from dotenv import load_dotenv
+from pathlib import Path
+from career_intelligence import generate_career_report, select_relevant_search_results
+
+load_dotenv()
 
 #fuction for setting Background image(if necessary)
 def set_bg(image_path):
@@ -28,102 +31,13 @@ def set_bg(image_path):
     """
     st.markdown(css, unsafe_allow_html=True)
 
-# Load the trained SALARY model
-with open("Salary_Predictor/salary_model.pkl", 'rb') as file:
-    model = pickle.load(file)
-
-
 # Set page configuration and title
-st.set_page_config(page_title="IT-Salary-Job Predictor", layout="centered")
-# ✅ Set background image here
-set_bg("Interface/ratan_tata_4_.png")
+st.set_page_config(page_title="Career Role and Company Predictor", layout="centered")
+set_bg("Interface/image_1.jpg")
 
-st.title('💼 IT-Salary Predictior',"c" )
-
-# --- User Inputs ---
-experience = st.number_input('📅 Years of Experience:', min_value=0)
-Age = st.number_input("🎂 Your Age:", min_value=18)
-education_level = st.selectbox('🎓 Education Level:', ['Diploma', 'Bachelor', 'Masters', 'PhD'])
-job_title = st.selectbox('👔 Job Title:', [
-    'Analyst (General-Entry-Level)',
-    'Web Developer',
-    'Software Developer',
-    'Cloud Engineer',
-    'AI Engineer',
-    'Manager',
-    'Director'
-])
-
-# --- Prepare Input Data ---
-input_data = pd.DataFrame({
-    'Experience': [experience],
-    'Age': [Age],
-    'Education_Bachelor': [1 if education_level == 'Bachelor' else 0],
-    'Education_Diploma': [1 if education_level == 'Diploma' else 0],
-    'Education_Masters': [1 if education_level == 'Masters' else 0],
-    'Education_PhD': [1 if education_level == 'PhD' else 0],
-    'Job_Title_AI Engineer': [1 if job_title == 'AI Engineer' else 0],
-    'Job_Title_Analyst': [1 if job_title == 'Analyst (General-Entry-Level)' else 0],
-    'Job_Title_Cloud Engineer': [1 if job_title == 'Cloud Engineer' else 0],
-    'Job_Title_Director': [1 if job_title == 'Director' else 0],
-    'Job_Title_Manager': [1 if job_title == 'Manager' else 0],
-    'Job_Title_Software Developer': [1 if job_title == 'Software Developer' else 0],
-    'Job_Title_Web Developer': [1 if job_title == 'Web Developer' else 0]
-})
-
-# --- Predict Salary ---
-if st.button('📌 Predict Salary'):
-    prediction = model.predict(input_data)[0]
-
-    # Display predicted salary in a styled success box
-    st.markdown(
-        f"""<div style='padding: 15px; background-color: #1a4d2e; border-radius: 10px; color: white; text-align: center; font-size: 20px;'>
-            💰 <strong>Predicted Salary:</strong> ₹{prediction:,.2f} RUPEES
-        </div>""",
-        unsafe_allow_html=True
-    )
-
-    # --- 📈 Salary Comparison Chart ---
-    st.markdown("### 📊 Salary Comparison by Job Title")
-    job_titles = [
-        'Analyst (General-Entry-Level)',
-        'Web Developer',
-        'Software Developer',
-        'Cloud Engineer',
-        'AI Engineer',
-        'Manager',
-        'Director'
-    ]
-
-    # Sample prediction using same experience/age with other job titles
-    comparison_data = []
-    for jt in job_titles:
-        row = {
-            'Experience': experience,
-            'Age': Age,
-            'Education_Bachelor': [1 if education_level == 'Bachelor' else 0][0],
-            'Education_Diploma': [1 if education_level == 'Diploma' else 0][0],
-            'Education_Masters': [1 if education_level == 'Masters' else 0][0],
-            'Education_PhD': [1 if education_level == 'PhD' else 0][0],
-            'Job_Title_AI Engineer': 1 if jt == 'AI Engineer' else 0,
-            'Job_Title_Analyst': 1 if jt == 'Analyst (General-Entry-Level)' else 0,
-            'Job_Title_Cloud Engineer': 1 if jt == 'Cloud Engineer' else 0,
-            'Job_Title_Director': 1 if jt == 'Director' else 0,
-            'Job_Title_Manager': 1 if jt == 'Manager' else 0,
-            'Job_Title_Software Developer': 1 if jt == 'Software Developer' else 0,
-            'Job_Title_Web Developer': 1 if jt == 'Web Developer' else 0
-        }
-        df_row = pd.DataFrame([row])
-        salary_pred = model.predict(df_row)[0]
-        comparison_data.append(salary_pred)
-
-    
-    fig, ax = plt.subplots()
-    ax.bar(job_titles, comparison_data, color='skyblue', width=0.3)
-    ax.set_ylabel("Predicted Monthly Salary (₹)")
-    ax.set_xticklabels(job_titles, rotation=45, ha='right')
-    fig.tight_layout()
-    st.pyplot(fig)
+st.title("Career Role and Company Predictor")
+experience = st.number_input("Years of Experience:", min_value=0)
+education_level = st.selectbox("Education Level:", ["Diploma", "Bachelor", "Masters", "PhD"])
 
 #Lets build a Job and Company Interface
 
@@ -191,47 +105,154 @@ if st.button("🚀 Predict"):
         company_pred_label = company_label.inverse_transform([company_pred_index])[0]
         st.success(f"🏢 Predicted Company: **{company_pred_label}**")
 
-        # Top 3 predictions
+        # Top 3 company recommendations
         company_proba = company_model.predict_proba(full_input)[0]
         top3_indices = np.argsort(company_proba)[::-1][:3]
+        predicted_companies = [company_label.inverse_transform([idx])[0] for idx in top3_indices]
+        st.subheader("Top 3 Company Recommendations")
+        st.caption("Experimental ML scores from a classifier trained partly on synthetic data. These scores are not hiring probabilities or guarantees.")
+        for rank, idx in enumerate(top3_indices, start=1):
+            label = predicted_companies[rank - 1]
+            st.write(f"{rank}. **{label}** — experimental model score: **{company_proba[idx] * 100:.2f}%**")
 
-        st.subheader("🔝 Top 3 Company Predictions:")
-        for idx in top3_indices:
-            label = company_label.inverse_transform([idx])[0]
-            st.write(f"{label}: **{company_proba[idx]*100:.2f}%**")
+        # Existing SERP API searches are reused for hiring and company news.
+        def get_secret(name):
+            value = os.getenv(name)
+            if value:
+                return value
+            secrets_file = os.getenv("STREAMLIT_SECRETS_FILE")
+            possible_files = [
+                Path(secrets_file) if secrets_file else None,
+                Path.cwd() / ".streamlit" / "secrets.toml",
+                Path.home() / ".streamlit" / "secrets.toml",
+            ]
+            if not any(path is not None and path.is_file() for path in possible_files):
+                return None
+            try:
+                return st.secrets.get(name)
+            except Exception:
+                return None
 
-
-
-        # --- News Fetching using SerpAPI ---
-        def get_news(query):
+        def get_search_results(query, api_key, news_only=False):
             today = datetime.today()
             last_year = today - timedelta(days=365)
-            params = {
-                "engine": "google",
-                "q": query,
-                "tbm": "nws",
-                "tbs": f"cdr:1,cd_min:{last_year.strftime('%m/%d/%Y')},cd_max:{today.strftime('%m/%d/%Y')}",
-                "api_key": "c515c96adc23d5be418685da68988ff8900e96a4467959fbc9e1ab1aad74da23"#Replace with your Api Key of serp API for good results
-            }
+            params = {"engine": "google", "q": query, "api_key": api_key, "num": 10}
+            if news_only:
+                params["tbm"] = "nws"
+                params["tbs"] = f"cdr:1,cd_min:{last_year.strftime('%m/%d/%Y')},cd_max:{today.strftime('%m/%d/%Y')}"
             search = GoogleSearch(params)
+            search.timeout = 8000
             results = search.get_dict()
-            return results.get("news_results", [])[:3]
+            result_key = "news_results" if news_only else "organic_results"
+            return results.get(result_key, [])[:10]
 
-        news = get_news(f"{company_pred_label} {job_pred_label}")
+        candidate_skills = selected_internships + selected_languages + selected_technologies
+        serp_key = get_secret("SERP_API_API_KEY") or get_secret("SERPAPI_API_KEY")
+        gemini_key = os.getenv("GEMINI_API_KEY")
+        news = []
+        if serp_key:
+            seen_links = set()
+            search_progress = st.empty()
+            search_progress.info("Searching for company hiring information and industry news…")
+            for company in predicted_companies:
+                searches = [
+                    ("Hiring information", f'"{company}" "{job_pred_label}" (jobs OR careers OR hiring OR openings OR vacancy)', False),
+                    ("Company technology and industry news", f'"{company}" (technology OR partnership OR product OR industry OR innovation)', True),
+                ]
+                for topic, query, news_only in searches:
+                    search_progress.info(f"Checking {company} for {topic.lower()}…")
+                    try:
+                        for article in get_search_results(query, serp_key, news_only=news_only):
+                            text_blob = " ".join(str(article.get(key, "")) for key in ("title", "snippet", "link")).casefold()
+                            interview_only = any(term in text_blob for term in ("interview questions", "interview guide", "interview preparation", "interview prep"))
+                            hiring_signal = any(term in text_blob for term in ("job opening", "open position", "vacanc", "recruitment drive", "now hiring", "hiring for", "apply now", "job listing", "job posting"))
+                            if interview_only or (topic == "Hiring information" and not hiring_signal):
+                                continue
+                            identity = article.get("link") or article.get("title")
+                            if identity and identity not in seen_links:
+                                seen_links.add(identity)
+                                article["search_topic"] = topic
+                                news.append(article)
+                    except Exception:
+                        st.warning(f"Could not retrieve {topic.lower()} for {company}.")
+            search_progress.empty()
+        else:
+            st.info("Add a SERP API key to your environment or Streamlit secrets to enable company news.")
 
-        st.subheader("📰 Latest Related News OF Classified Role And Companies(From Past 1 Year):")
+        st.subheader("Company Hiring and Industry News")
         if news:
-            for article in news:
-                st.markdown(f"### {article['title']}")
-                st.write(article["snippet"])
-                st.markdown(f"[🔗 Read more]({article['link']})")
+            for rank, article in enumerate(news[:10], start=1):
+                st.markdown(f"### {rank}. {article.get('title', 'News result')}")
+                st.caption(article.get("search_topic", "Recent result"))
+                meta = " | ".join(str(article[key]) for key in ("source", "date") if article.get(key))
+                if meta:
+                    st.caption(meta)
+                image_url = article.get("thumbnail") or article.get("image")
+                if isinstance(image_url, dict):
+                    image_url = image_url.get("thumbnail") or image_url.get("original") or image_url.get("link")
+                if isinstance(image_url, str) and image_url.startswith(("https://", "http://")):
+                    st.image(image_url, width=480)
+                if article.get("snippet"):
+                    st.write(article["snippet"])
+                if article.get("link"):
+                    st.markdown(f"[Read source]({article['link']})")
+        else:
+            st.caption("No relevant hiring or company news results were returned.")
 
-                 # Check for higher-res key first
-                image_url = article.get("image") or article.get("thumbnail")
-                if image_url:
-                    st.image(image_url, width=600)  # Adjust as needed
-
-            
+        st.subheader("AI-Powered Career Recommendations")
+        if gemini_key:
+            news_context = select_relevant_search_results(
+                results=news,
+                predicted_companies=predicted_companies,
+                predicted_role=str(job_pred_label),
+                candidate_is_fresher=(experience == 0),
+                limit=7,
+            )
+            if news_context:
+                st.caption(f"Sending {len(news_context)} deduplicated, relevant SERP results to Gemini.")
+            else:
+                st.caption("No sufficiently relevant SERP results were found; Gemini will base current-news guidance on that limitation.")
+            profile = {
+                "skills": candidate_skills,
+                "internships": selected_internships,
+                "programming_languages": selected_languages,
+                "technologies": selected_technologies,
+                "education_level": education_level,
+                "experience_years": experience,
+                "cgpa": cgpa,
+            }
+            predictions = {
+                "predicted_job_role": str(job_pred_label),
+                "predicted_company": str(company_pred_label),
+                "top_three_companies": [
+                    {"company": str(predicted_companies[rank]), "experimental_score_percent": round(float(company_proba[idx]) * 100, 2)}
+                    for rank, idx in enumerate(top3_indices)
+                ],
+            }
+            try:
+                with st.spinner("Gemini is preparing your personalized career report…"):
+                    report = generate_career_report(
+                        profile=profile,
+                        predictions=predictions,
+                        search_results=news_context,
+                        api_key=gemini_key,
+                    )
+                st.markdown(
+                    "<style>.stApp h1, .stApp h2, .stApp h3 { color: #67d5ff !important; } "
+                    ".stApp a { color: #8bd5ff !important; }</style>",
+                    unsafe_allow_html=True,
+                )
+                st.markdown(report)
+            except Exception as exc:
+                details = str(exc).replace(gemini_key, "[redacted]")[:240]
+                status = getattr(exc, "status_code", None)
+                status_text = f" (HTTP {status})" if status else ""
+                st.error(
+                    f"Career guidance failed: {type(exc).__name__}{status_text}. "
+                    f"{details or 'Check the Gemini key, model, network connection, or quota.'}"
+                )
+        else:
+            st.info("Add GEMINI_API_KEY to your environment or Streamlit secrets to enable AI career guidance.")
 
 
 
@@ -417,5 +438,6 @@ if st.button("🚀 Predict"):
 #     company_pred_index = company_model.predict(extended_input)[0]
 #     company_pred_label = company_label.inverse_transform([company_pred_index])[0]
 #     st.success(f"🏢 Predicted Company: **{company_pred_label}**")
+
 
 

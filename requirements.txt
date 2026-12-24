@@ -6,3 +6,5 @@ matplotlib
 scikit-learn == 1.5.1
 seaborn
 google_search_results
+openai
+python-dotenv
