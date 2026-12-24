@@ -12,7 +12,7 @@ from dotenv import load_dotenv
 from pathlib import Path
 from career_intelligence import generate_career_report, select_relevant_search_results
 
-load_dotenv()
+load_dotenv(dotenv_path=Path(__file__).resolve().parents[1] / ".env")
 
 #fuction for setting Background image(if necessary)
 def set_bg(image_path):
@@ -117,21 +117,14 @@ if st.button("🚀 Predict"):
 
         # Existing SERP API searches are reused for hiring and company news.
         def get_secret(name):
-            value = os.getenv(name)
-            if value:
-                return value
-            secrets_file = os.getenv("STREAMLIT_SECRETS_FILE")
-            possible_files = [
-                Path(secrets_file) if secrets_file else None,
-                Path.cwd() / ".streamlit" / "secrets.toml",
-                Path.home() / ".streamlit" / "secrets.toml",
-            ]
-            if not any(path is not None and path.is_file() for path in possible_files):
-                return None
             try:
-                return st.secrets.get(name)
+                value = st.secrets.get(name)
+                if value:
+                    return str(value).strip()
             except Exception:
-                return None
+                pass
+            value = os.getenv(name)
+            return value.strip() if value else None
 
         def get_search_results(query, api_key, news_only=False):
             today = datetime.today()
@@ -147,8 +140,8 @@ if st.button("🚀 Predict"):
             return results.get(result_key, [])[:10]
 
         candidate_skills = selected_internships + selected_languages + selected_technologies
-        serp_key = get_secret("SERP_API_API_KEY") or get_secret("SERPAPI_API_KEY")
-        gemini_key = os.getenv("GEMINI_API_KEY")
+        serp_key = get_secret("SERPAPI_API_KEY") or get_secret("SERP_API_API_KEY")
+        gemini_key = get_secret("GEMINI_API_KEY")
         news = []
         if serp_key:
             seen_links = set()
@@ -177,7 +170,7 @@ if st.button("🚀 Predict"):
                         st.warning(f"Could not retrieve {topic.lower()} for {company}.")
             search_progress.empty()
         else:
-            st.info("Add a SERP API key to your environment or Streamlit secrets to enable company news.")
+            st.info("Add SERPAPI_API_KEY to the project .env file or Streamlit Secrets to enable company news.")
 
         st.subheader("Company Hiring and Industry News")
         if news:
@@ -252,7 +245,7 @@ if st.button("🚀 Predict"):
                     f"{details or 'Check the Gemini key, model, network connection, or quota.'}"
                 )
         else:
-            st.info("Add GEMINI_API_KEY to your environment or Streamlit secrets to enable AI career guidance.")
+            st.info("Add GEMINI_API_KEY to the project .env file or Streamlit Secrets to enable AI career recommendations.")
 
 
 
