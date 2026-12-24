@@ -3,7 +3,7 @@ pandas
 numpy
 joblib
 matplotlib
-scikit-learn == 1.5.1
+scikit-learn == 1.8.0
 seaborn
 google_search_results
 openai
